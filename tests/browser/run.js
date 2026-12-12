@@ -157,6 +157,9 @@ async function launchApp() {
     env: {
       ...process.env,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      // The app adds the port to its own WebView2 arguments too, as WebView2
+      // may ignore the variable above (src-tauri/src/main.rs).
+      PERIODIC_TABLE_DEVTOOLS_PORT: String(port),
       WEBVIEW2_USER_DATA_FOLDER: profile,
     },
   });

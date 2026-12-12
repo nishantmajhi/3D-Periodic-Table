@@ -1,7 +1,34 @@
 // No console window behind the app in a release build.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// The in-app test suite (`npm run test:app`) sets this to a port number and
+// drives the window over WebView2's DevTools protocol on it. WebView2 does
+// not always honour WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app passes
+// browser arguments of its own (it ignored it on the GitHub Windows runner),
+// so the app opens the port itself. Unset, nothing changes.
+#[cfg(windows)]
+const DEVTOOLS_PORT_ENV: &str = "PERIODIC_TABLE_DEVTOOLS_PORT";
+
+// wry's own default; setting browser arguments replaces it, so keep it.
+#[cfg(windows)]
+const WRY_DEFAULT_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+
 fn main() {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(windows)]
+    {
+        if let Some(port) = std::env::var(DEVTOOLS_PORT_ENV)
+            .ok()
+            .and_then(|v| v.trim().parse::<u16>().ok())
+        {
+            for window in &mut context.config_mut().app.windows {
+                window.additional_browser_args =
+                    Some(format!("{WRY_DEFAULT_ARGS} --remote-debugging-port={port}"));
+            }
+        }
+    }
+
     tauri::Builder::default()
         .setup(|app| {
             #[cfg(windows)]
@@ -17,7 +44,7 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running the 3D Periodic Table");
 }
 
