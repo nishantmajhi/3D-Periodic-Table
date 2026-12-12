@@ -104,6 +104,33 @@ async function pageTarget(port, timeoutMs) {
   throw new Error(`no DevTools page on port ${port}`);
 }
 
+// What went on when the app's DevTools port never answered: whether the app
+// is still running, which WebView2 processes exist and with what arguments,
+// and what WebView2 wrote to the profile folder.
+function startupReport(port, profile, exit, waited) {
+  const lines = [`app start-up report (waited ${(waited / 1000).toFixed(0)} s for port ${port}):`];
+  lines.push(exit ? `  the app exited after ${exit.after} ms, code ${exit.code}, signal ${exit.signal}` : '  the app is still running');
+  try {
+    const ps = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'msedgewebview2|periodic-table' } | ForEach-Object { $_.ProcessId.ToString() + ' ' + $_.Name + ' ' + $_.CommandLine }"],
+      { encoding: 'utf8', timeout: 30000 });
+    lines.push('  processes:', ...ps.trim().split(/\r?\n/).filter(Boolean).map((l) => `    ${l.slice(0, 400)}`));
+  } catch (e) { lines.push(`  could not list processes: ${e.message}`); }
+  try {
+    const walk = (dir, depth) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+      const p = path.join(dir, d.name);
+      return [path.relative(profile, p)].concat(d.isDirectory() && depth < 2 ? walk(p, depth + 1) : []);
+    });
+    const files = walk(profile, 0);
+    lines.push(`  profile (${files.length} entries):`, ...files.slice(0, 40).map((f) => `    ${f}`));
+    const active = path.join(profile, 'EBWebView', 'DevToolsActivePort');
+    if (fs.existsSync(active)) lines.push(`  DevToolsActivePort: ${fs.readFileSync(active, 'utf8').split('\n')[0]}`);
+  } catch (e) { lines.push(`  could not read the profile: ${e.message}`); }
+  const appData = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'com.manishmajhi.periodictable');
+  if (appData && fs.existsSync(appData)) lines.push(`  app data folder exists: ${fs.readdirSync(appData).join(', ')}`);
+  return lines.join('\n');
+}
+
 function removeProfile(dir) {
   for (let i = 0; i < 50; i++) {
     try { fs.rmSync(dir, { recursive: true, force: true }); return; } catch { const u = Date.now() + 100; while (Date.now() < u) { /* the browser lets go late */ } }
@@ -114,6 +141,7 @@ async function launchApp() {
   fs.mkdirSync(WORK, { recursive: true });
   const profile = fs.mkdtempSync(path.join(WORK, 'webview2-'));
   const port = await freePort();
+  const started = Date.now();
   const child = spawn(APP_EXE, [], {
     stdio: 'ignore',
     env: {
@@ -122,7 +150,18 @@ async function launchApp() {
       WEBVIEW2_USER_DATA_FOLDER: profile,
     },
   });
-  const page = new Page(await pageTarget(port, 30000), APP_ORIGIN);
+  let exit = null;
+  child.once('exit', (code, signal) => { exit = { code, signal, after: Date.now() - started }; });
+  let target;
+  try {
+    // A cold first start of WebView2 on a CI machine can be slow.
+    target = await pageTarget(port, 90000);
+  } catch (e) {
+    console.log(startupReport(port, profile, exit, Date.now() - started));
+    child.kill();
+    throw e;
+  }
+  const page = new Page(target, APP_ORIGIN);
   await page.open();
   return {
     page,
