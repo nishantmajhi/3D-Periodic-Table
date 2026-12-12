@@ -212,7 +212,7 @@ src/
   globals.css                all of the page's styling
 src-tauri/                   the desktop shell: Rust entry point, window and bundle config, icons
 tools/gen-isotope-data.mjs   regenerates the isotope data from its sources
-tools/icon.html              draws the app icon (src-tauri/icons/)
+tools/icon.html              drew the first, placeholder icon (no longer used)
 tests/                       node --test suites; scene.js rebuilds the hit geometry
 tests/browser/run.js         the headless-Chrome and in-app suite
 ```
@@ -233,3 +233,9 @@ or modified. See [LICENSE](LICENSE) for the full terms.
 
 The bundled fonts, Inter, Space Grotesk and IBM Plex Mono, are third-party
 and keep their own licence, the SIL Open Font License 1.1.
+
+The app icon and favicon (`src-tauri/icons/`, `public/favicon.ico`,
+`public/favicon-32.png`, `public/apple-touch-icon.png`) are the compass emoji
+from [Twemoji](https://github.com/jdecked/twemoji), (c) Twitter, Inc. and
+other contributors, licensed under CC-BY 4.0. Chosen by the author on
+2026-12-12.
