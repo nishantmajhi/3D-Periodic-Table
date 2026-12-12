@@ -114,17 +114,27 @@ function startupReport(port, profile, exit, waited) {
     const ps = execFileSync('powershell.exe', ['-NoProfile', '-Command',
       "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'msedgewebview2|periodic-table' } | ForEach-Object { $_.ProcessId.ToString() + ' ' + $_.Name + ' ' + $_.CommandLine }"],
       { encoding: 'utf8', timeout: 30000 });
-    lines.push('  processes:', ...ps.trim().split(/\r?\n/).filter(Boolean).map((l) => `    ${l.slice(0, 400)}`));
+    const procs = ps.trim().split(/\r?\n/).filter(Boolean);
+    lines.push('  processes:', ...procs.map((l) => `    ${l.slice(0, 200)}`));
+    const browser = procs.find((l) => /msedgewebview2/.test(l) && !/--type=/.test(l));
+    if (browser) lines.push(`  browser process, in full: ${browser}`);
+    lines.push(`  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS as the test sets it: --remote-debugging-port=${port}`);
   } catch (e) { lines.push(`  could not list processes: ${e.message}`); }
+  try {
+    const pol = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      "foreach ($k in 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2','HKCU:\\SOFTWARE\\Policies\\Microsoft\\Edge','HKCU:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2') { if (Test-Path $k) { $k; Get-Item $k | Select-Object -ExpandProperty Property | ForEach-Object { '  ' + $_ + ' = ' + (Get-ItemPropertyValue $k $_) }; Get-ChildItem $k | ForEach-Object { '  [' + $_.PSChildName + '] ' + (($_.Property | ForEach-Object { $_ }) -join ', ') } } }; Get-ChildItem env: | Where-Object Name -match 'WEBVIEW2' | ForEach-Object { 'env ' + $_.Name + '=' + $_.Value }"],
+      { encoding: 'utf8', timeout: 30000 });
+    lines.push('  Edge / WebView2 policies and environment:', ...(pol.trim() ? pol.trim().split(/\r?\n/).map((l) => `    ${l}`) : ['    none']));
+  } catch (e) { lines.push(`  could not read policies: ${e.message}`); }
   try {
     const walk = (dir, depth) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
       const p = path.join(dir, d.name);
       return [path.relative(profile, p)].concat(d.isDirectory() && depth < 2 ? walk(p, depth + 1) : []);
     });
     const files = walk(profile, 0);
-    lines.push(`  profile (${files.length} entries):`, ...files.slice(0, 40).map((f) => `    ${f}`));
+    lines.push(`  profile (${files.length} entries):`, ...files.slice(0, 8).map((f) => `    ${f}`));
     const active = path.join(profile, 'EBWebView', 'DevToolsActivePort');
-    if (fs.existsSync(active)) lines.push(`  DevToolsActivePort: ${fs.readFileSync(active, 'utf8').split('\n')[0]}`);
+    lines.push(fs.existsSync(active) ? `  DevToolsActivePort: ${fs.readFileSync(active, 'utf8').split('\n')[0]}` : '  no DevToolsActivePort file: WebView2 opened no DevTools port');
   } catch (e) { lines.push(`  could not read the profile: ${e.message}`); }
   const appData = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'com.manishmajhi.periodictable');
   if (appData && fs.existsSync(appData)) lines.push(`  app data folder exists: ${fs.readdirSync(appData).join(', ')}`);
