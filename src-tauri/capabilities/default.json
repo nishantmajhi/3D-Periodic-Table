@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window. The page makes no calls into Rust, so it is granted only Tauri's core defaults.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

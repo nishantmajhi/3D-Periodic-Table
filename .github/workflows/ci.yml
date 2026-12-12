@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The runner exits 0 with "SKIP" when it finds no browser, which would
+      # read as a pass here, so a skip fails the job.
+      # Runs `vite build` first, then drives the build in headless Chrome.
+      - name: Browser suite
+        run: |
+          npm run test:browser | tee browser.log
+          ! grep -q '^SKIP' browser.log
+
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # Builds the frontend, the release executable and the NSIS installer.
+      # RUSTFLAGS fails the build on any warning in this crate; Cargo caps
+      # lints for dependencies, so theirs do not count.
+      - name: Build
+        run: npm run tauri build
+        env:
+          RUSTFLAGS: -D warnings
+      - name: Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings
+      # The same checks as the browser suite, inside the built app's own
+      # WebView2 window. A skip (no executable) fails the job.
+      - name: App suite
+        run: |
+          npm run test:app | tee app.log
+          ! grep -q '^SKIP' app.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: src-tauri/target/release/bundle/nsis/*.exe

@@ -1,0 +1,20 @@
+[package]
+name = "periodic-table-3d"
+version = "0.1.0"
+description = "An interactive 3D periodic table, as a desktop app"
+authors = ["Manish Majhi"]
+license-file = "../LICENSE"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+# Only to turn on WebView2's pinch handling (src/main.rs). Both are already
+# in the build through tauri; these are the versions it uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"

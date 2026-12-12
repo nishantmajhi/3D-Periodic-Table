@@ -1,0 +1,63 @@
+<!doctype html>
+<!--
+  The app icon: an atom as the atom view draws it, a packed nucleus of
+  protons (red) and neutrons (grey) with electrons (yellow) on three orbits,
+  on the scene's background colour. Colours are the ones in
+  src/three/builders.js. The orbits are thick enough to survive at 16px.
+  To regenerate:
+
+    chrome --headless=new --disable-gpu --hide-scrollbars --window-size=1024,1024
+           --default-background-color=00000000 --virtual-time-budget=3000
+           --screenshot=icon.png tools/icon.html
+    npm run tauri icon icon.png
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1024px; height: 1024px; background: transparent; overflow: hidden; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="p" cx="35%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#ffb3b3"/><stop offset=".55" stop-color="#ff6b6b"/><stop offset="1" stop-color="#c94848"/>
+    </radialGradient>
+    <radialGradient id="n" cx="35%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#eef1f4"/><stop offset=".55" stop-color="#adb5bd"/><stop offset="1" stop-color="#7d858d"/>
+    </radialGradient>
+    <radialGradient id="e" cx="35%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#fff6c4"/><stop offset=".6" stop-color="#ffe066"/><stop offset="1" stop-color="#d9b630"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="#090c11"/>
+
+  <g fill="none" stroke="#7fd1ff" stroke-opacity=".75" stroke-width="30">
+    <ellipse cx="512" cy="512" rx="390" ry="150"/>
+    <ellipse cx="512" cy="512" rx="390" ry="150" transform="rotate(60 512 512)"/>
+    <ellipse cx="512" cy="512" rx="390" ry="150" transform="rotate(-60 512 512)"/>
+  </g>
+
+  <!-- The nucleus: a centre sphere and six around it, back row first. -->
+  <g stroke="#090c11" stroke-width="8">
+    <circle cx="452" cy="408" r="66" fill="url(#n)"/>
+    <circle cx="572" cy="408" r="66" fill="url(#p)"/>
+    <circle cx="392" cy="512" r="66" fill="url(#p)"/>
+    <circle cx="632" cy="512" r="66" fill="url(#n)"/>
+    <circle cx="452" cy="616" r="66" fill="url(#n)"/>
+    <circle cx="572" cy="616" r="66" fill="url(#p)"/>
+    <circle cx="512" cy="512" r="66" fill="url(#p)"/>
+  </g>
+
+  <!-- One electron on each orbit. -->
+  <g fill="url(#e)">
+    <circle cx="902" cy="512" r="50"/>
+    <circle cx="317" cy="174" r="50"/>
+    <circle cx="317" cy="850" r="50"/>
+  </g>
+</svg>
+</body>
+</html>
